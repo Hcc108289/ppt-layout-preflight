@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PPT 换电脑预检</title>
+<style>
+:root{color-scheme:light;--ink:#192a23;--muted:#516359;--green:#125c47;--line:#d7e2da;--bg:#f1f5f1;--paper:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{max-width:760px;margin:auto;padding:clamp(24px,6vw,60px) clamp(14px,4vw,30px) 40px}h1{font-size:clamp(32px,6.1vw,51px);line-height:1.15;margin:0 0 22px;letter-spacing:-.03em}p{margin:5px 0}strong{font-weight:750}ul{padding:0 0 0 20px;margin:4px 0 6px}.intro{display:grid;gap:12px;margin-bottom:19px}.explain{font-size:.91rem;color:var(--muted)}.explain strong{color:var(--ink)}.pain{font-size:clamp(17px,2.6vw,20px)}.effect{font-size:1rem}.drop{font:inherit;color:var(--ink);display:block;width:100%;text-align:center;padding:clamp(18px,4.5vw,34px);min-height:170px;background:var(--paper);border:2px dashed #7ca793;border-radius:13px;cursor:pointer;transition:background .15s}.drop:hover,.drop.drag{background:#e7f3e9;border-color:var(--green)}.drop strong{display:block;font-size:clamp(20px,3.8vw,26px);line-height:1.3;margin:10px 0 4px}.drop small{display:block;font-size:.88rem;color:var(--muted)}.icon{color:white;background:var(--green);display:inline-flex;align-items:center;justify-content:center;border-radius:8px;height:37px;min-width:46px;padding:0 6px;font-size:1rem;font-weight:800;letter-spacing:.06em}.status{margin:8px 0;color:var(--muted);min-height:1.5em;overflow-wrap:anywhere;white-space:pre-wrap}.status.error{color:#832e24;background:#f9eeea;padding:8px;border-radius:6px}.secondary{display:flex;flex-wrap:wrap;gap:12px;font-size:.87rem}.secondary a,summary{color:var(--green);text-underline-offset:3px}.secondary summary{cursor:pointer}details{margin-top:3px}#pair{margin:9px 0;padding:11px;border:1px solid var(--line);border-radius:8px;background:white}.pdfinputs{display:grid;gap:8px;margin-top:8px}input,button{font:inherit}input[type=file]{max-width:100%}.go{padding:7px 11px;border:1px solid var(--line);background:var(--paper);border-radius:7px;color:var(--green);cursor:pointer}button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #6886b1;outline-offset:3px}button[disabled]{opacity:.65;cursor:wait}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style><main>
+<h1>PPT 换电脑预检</h1>
+<div class="intro">
+<p class="pain"><strong>换到教室的电脑，标题怎么多了一行？</strong><br>换了字体，标题可能挡住名字，段落也可能被截掉。</p>
+<p class="effect"><strong>先看有变化的页。</strong>　两边并排，变化的地方标出来。原稿不动。</p>
+<p class="explain"><strong>怎么查？</strong>　比较两台电脑各自导出的 PDF。动画和视频还得现场试。</p>
+</div>
+<input type="file" id="input" accept=".pptx" hidden>
+<button id="drop" class="drop" type="button" aria-describedby="status"><span class="icon" aria-hidden="true">PPT</span><strong>拖入 PPT 开始检查</strong><small>或者点击选择一个 .pptx 文件</small></button>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+<div class="secondary"><a href="/example" target="_blank" rel="noopener">先看四页样例</a><details id="more"><summary>对比两台电脑导出的 PDF</summary><div id="pair"><p>在两台电脑上用实际演示软件导出同一版 PPT，再选择两份 PDF。</p><div class="pdfinputs"><label>原电脑：<input id="base" type="file" accept=".pdf"></label><label>目标电脑：<input id="target" type="file" accept=".pdf"></label></div><button type="button" id="pairgo" class="go">比较 PDF</button></div></details></div>
+</main><script>
+"use strict";
+const $=id=>document.getElementById(id),token="__SESSION_TOKEN__", max=96*1024*1024;let caps=null,busy=false;
+function note(text,error=false){const x=$("status");x.textContent=text;x.classList.toggle("error",error);}
+const capability=fetch("/capabilities").then(r=>r.json()).then(c=>{caps=c;
+ if(!c.modePpt){$("drop").style.display="none";$("more").open=true;}
+ if(!c.pdfTools)note(c.pdfNotice,true);
+ else if(!c.modePpt)note(c.pptNotice);
+ return c;}).catch(()=>{note("本地服务没有启动。请重新打开工具。",true);return null});
+async function run(mode,body){
+ if(busy)return;busy=true;$("drop").disabled=true;$("pairgo").disabled=true;
+ note("正在检查，完成后自动打开结果。");
+ try{const res=await fetch("/"+mode,{method:"POST",headers:{"X-Preflight-Token":token,"Content-Type":"application/octet-stream"},body}),out=await res.json();
+   if(!res.ok||!out.path?.startsWith("/report/"))throw Error(out.error||"无法生成报告。");
+   location.assign(out.path.replace("/report/","/result/"));
+ }catch(e){note(e.message||"检查失败。",true);busy=false;$("drop").disabled=false;$("pairgo").disabled=false;}
+}
+async function one(files){
+ const f=files?.[0];if(!f||busy)return;
+ if(files.length!==1||!/\.pptx$/i.test(f.name)){note("请放入一份 .pptx 文件。",true);return;}
+ if(!f.size||f.size>max){note("文件为空或超过 96 MiB。",true);return;}
+ const c=caps||await capability;
+ if(!c?.modePpt||!c.pdfTools){if(c)note(c.pdfNotice||c.pptNotice,true);return;}
+ run("ppt",f);
+}
+$("drop").onclick=()=>$("input").click();
+$("input").onchange=e=>{const f=[...e.target.files];e.target.value="";one(f)};
+for(const ev of ["dragover","dragleave","drop"]){$("drop").addEventListener(ev,e=>{e.preventDefault();$("drop").classList.toggle("drag",ev==="dragover");if(ev==="drop")one(e.dataTransfer.files)})}
+$("pairgo").onclick=async()=>{const a=$("base").files[0],b=$("target").files[0];
+ if(!a||!b){note("请选择两份 PDF。",true);return;}
+ if(!a.size||!b.size||a.size+b.size+4>max){note("两份 PDF 合计不能超过 96 MiB，也不能是空文件。",true);return;}
+ const c=caps||await capability;if(!c?.pdfTools){if(c)note(c.pdfNotice,true);return;}
+ const prefix=new ArrayBuffer(4);new DataView(prefix).setUint32(0,a.size);run("pdf-pair",new Blob([prefix,a,b]));
+};
+</script></html>

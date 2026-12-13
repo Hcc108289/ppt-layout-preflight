@@ -1,0 +1,10 @@
+.runtime/
+.prepare-*/
+offline/
+.venv/
+__pycache__/
+*.pyc
+output/
+report.html
+metrics.json
+fixtures/font-switch.pptx

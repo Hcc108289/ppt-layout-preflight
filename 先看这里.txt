@@ -1,0 +1,7 @@
+﻿两台电脑各导出同一版 PPT 的 PDF，再逐页对照。
+
+1. 全部解压，双击 Start-Windows.cmd。需要组件时按 Y 在项目目录准备，按 N 退出。
+2. 先试 example 目录里的 baseline.pdf 和 shifted.pdf：选入两份 PDF，再点「比较 PDF」。只有第 1 页标题是故意移动的。
+3. 点「下载离线报告」保存结果。报告包含文稿原图，请留意谁能看。
+
+只想看报告？双击 example/sample-report.html。工具不会修改原稿。动画、视频和投影仍需现场检查。
